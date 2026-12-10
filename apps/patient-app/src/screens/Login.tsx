@@ -36,7 +36,7 @@ function FloatingInput({
         onChange={(e) => onChange(e.target.value)}
         className={cx(
           'peer block h-[68px] w-full rounded-2xl border-2 bg-white px-4 pt-6 pb-1.5 text-lg font-medium text-ink outline-none transition',
-          'focus:border-brand-700 focus:shadow-[0_0_0_4px_rgba(11,93,97,0.15)]',
+          'focus:border-brand-700 focus:shadow-[0_0_0_4px_rgba(0,82,212,0.15)]',
           invalid ? 'border-bad' : 'border-line',
           !!trailing && 'pr-16',
         )}
@@ -139,13 +139,13 @@ export default function Login({ onLogin }: { onLogin: (profile: PatientProfile) 
     <div className="relative flex h-full flex-col overflow-y-auto bg-white">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(120%_90%_at_50%_0%,#d7eeec_0%,rgba(234,245,244,0.6)_45%,rgba(255,255,255,0)_75%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(120%_90%_at_50%_0%,#cfe0ff_0%,rgba(238,244,255,0.6)_45%,rgba(255,255,255,0)_75%)]"
       />
       <div className="relative flex flex-1 flex-col px-6 pt-12 pb-8">
         <div className="flex flex-col items-center text-center">
-          <HospitalMark size={92} className="drop-shadow-[0_12px_20px_rgba(6,63,66,0.25)]" />
-          <p className="mt-5 text-base font-semibold tracking-[0.12em] text-brand-800 uppercase">Smart Hospital</p>
-          <h1 className="mt-1 text-[28px] leading-tight font-bold text-ink">Bệnh viện Thông Minh</h1>
+          <HospitalMark size={92} className="drop-shadow-[0_12px_20px_rgba(0,64,170,0.25)]" />
+          <p className="mt-5 text-base font-semibold tracking-[0.12em] text-brand-800 uppercase">Smart Queue Care</p>
+          <h1 className="mt-1 text-[28px] leading-tight font-bold text-ink">Ứng dụng dành cho Người bệnh</h1>
           <p className="mt-2 max-w-[18rem] text-base text-ink-2">
             {mode === 'login'
               ? 'Theo dõi lượt khám của bạn theo thời gian thực'

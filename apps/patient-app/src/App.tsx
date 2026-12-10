@@ -1,16 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { BatteryFull, CalendarPlus, ClipboardList, House, Signal, UserRound, Wifi } from "lucide-react";
-import {
-  THEMES,
-  THEME_ORDER,
-  themeVars,
-  ticketLabel,
-  type Appointment,
-  type Lab,
-  type Person,
-  type Queue,
-  type Visit,
-} from "./data";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Bell, House, Layers, UserRound } from 'lucide-react'
+import type { Person, Visit } from './data'
 import {
   cancelAppointment,
   cancelTicket,
@@ -22,478 +12,427 @@ import {
   getCheckInOptions,
   getCurrentUser,
   getDoctors,
+  getNotificationPreference,
   getTickets,
   getVisits,
   requestGuardianOtp,
+  setNotificationPreference,
   unlinkGuardian,
   verifyGuardianOtp,
-  type AppointmentRecord,
   type CheckInClinic,
   type DoctorOption,
   type PatientProfile,
-  type PatientRecord,
-  type TicketRecord,
-  type VisitRecord,
-} from "./api";
-import { Toast, cx } from "./ui";
-import Login from "./screens/Login";
-import Home from "./screens/Home";
-import History from "./screens/History";
-import HistoryDetail from "./screens/HistoryDetail";
-import Profile from "./screens/Profile";
-import Booking, { type BookingPayload } from "./screens/Booking";
-import type { NewRelative } from "./screens/AddRelativeSheet";
+} from './api'
+import {
+  deriveNotifications,
+  mapBooking,
+  mapPerson,
+  mapTicket,
+  mapVisit,
+  type AppNotification,
+  type Booking,
+  type Ticket,
+} from './model'
+import { Toast, cx } from './ui'
+import Login from './screens/Login'
+import HomeTab from './screens/HomeTab'
+import NotificationsTab from './screens/NotificationsTab'
+import FeaturesTab from './screens/FeaturesTab'
+import AccountTab from './screens/AccountTab'
+import CheckInFlow from './screens/CheckInFlow'
+import QueueTracking from './screens/QueueTracking'
+import BookingFlow, { type BookingDraft } from './screens/BookingFlow'
+import BookingHistory from './screens/BookingHistory'
+import VisitHistory from './screens/VisitHistory'
+import HistoryDetail from './screens/HistoryDetail'
+import Profiles from './screens/Profiles'
+import ChangePassword from './screens/ChangePassword'
+import UpdatingSoon from './screens/UpdatingSoon'
+import type { NewRelative } from './screens/AddRelativeSheet'
 
-type Tab = "home" | "booking" | "history" | "profile";
+export type Tab = 'home' | 'notifications' | 'features' | 'account'
+
+export type Route =
+  | { name: 'checkin'; personId?: string }
+  | { name: 'queue'; personId?: string }
+  | { name: 'book' }
+  | { name: 'appointments'; personId?: string }
+  | { name: 'visits'; personId?: string; mode?: 'visits' | 'results' }
+  | { name: 'visit'; personId: string; visitId: string }
+  | { name: 'profiles' }
+  | { name: 'password' }
+  | { name: 'soon'; title: string }
+
+export type Nav = {
+  push: (r: Route) => void
+  back: () => void
+  home: () => void
+  soon: (title: string) => void
+}
+
 const TABS: { id: Tab; label: string; Icon: typeof House }[] = [
-  { id: "home", label: "Trang chủ", Icon: House },
-  { id: "booking", label: "Đặt lịch", Icon: CalendarPlus },
-  { id: "history", label: "Lịch sử", Icon: ClipboardList },
-  { id: "profile", label: "Hồ sơ", Icon: UserRound },
-];
+  { id: 'home', label: 'Trang chủ', Icon: House },
+  { id: 'notifications', label: 'Thông báo', Icon: Bell },
+  { id: 'features', label: 'Chức năng', Icon: Layers },
+  { id: 'account', label: 'Cá nhân', Icon: UserRound },
+]
 
-function dateLabel(value: string | null) {
-  if (!value) return "Chưa cập nhật";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Chưa cập nhật";
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date);
+/** NFR02: cập nhật trạng thái hàng đợi đến người dùng trong ≤ 5 giây. */
+const REFRESH_MS = 5000
+
+type NotifStore = { items: AppNotification[]; read: string[] }
+const notifKey = (userId: string) => `sq.notifications.${userId}`
+function loadNotifStore(userId: string): NotifStore {
+  try {
+    const raw = localStorage.getItem(notifKey(userId))
+    const parsed = raw ? (JSON.parse(raw) as Partial<NotifStore>) : null
+    if (parsed && Array.isArray(parsed.items)) return { items: parsed.items, read: parsed.read ?? [] }
+  } catch {
+    /* ignore */
+  }
+  return { items: [], read: [] }
 }
-
-function mapPerson(record: PatientRecord, index: number): Person {
-  const dob = dateLabel(record.dob);
-  const birth = record.dob ? new Date(record.dob) : null;
-  const age = birth && !Number.isNaN(birth.getTime())
-    ? Math.max(0, new Date().getFullYear() - birth.getUTCFullYear())
-    : 0;
-  return {
-    id: record.patient_id,
-    name: record.full_name,
-    shortName: record.full_name,
-    relation: record.relationship === "SELF" ? "Bản thân" : record.relationship,
-    dob,
-    age,
-    gender: record.gender || "—",
-    mrn: record.code,
-    bhyt: record.insurance_num || "Chưa cập nhật",
-    cccd: record.national_id || "Chưa cập nhật",
-    phone: record.phone_num || "Chưa cập nhật",
-    theme: THEME_ORDER[index % THEME_ORDER.length],
-  };
-}
-
-function mapTicket(record: TicketRecord): Queue {
-  const match = record.ticket_num.match(/^(\D*)(\d+)$/);
-  const ticketNo = match ? Number(match[2]) : Number.parseInt(record.ticket_num, 10) || 0;
-  const status = record.status === "IN_SERVICE"
-    ? "in_service"
-    : record.status === "CALLED"
-      ? "called"
-      : record.status === "COMPLETED"
-        ? "completed"
-      : undefined;
-  return {
-    id: record.q_entry_id,
-    prefix: match?.[1] || "STT",
-    ticketNo,
-    currentNo: Math.max(0, ticketNo - record.people_ahead),
-    ahead: record.people_ahead,
-    service: record.service_name,
-    room: record.clinic_name,
-    floor: record.location || "Vị trí chưa cập nhật",
-    priorityReason: record.priority_reason ?? undefined,
-    canCancel: record.can_cancel,
-    flow: record.flow.map((step) => {
-      const match = step.ticket_num?.match(/(\d+)$/);
-      return {
-        id: step.id,
-        label: step.label,
-        type: step.type,
-        status: step.status,
-        ticketNo: match ? Number(match[1]) : undefined,
-        room: step.room_name ?? undefined,
-        location: step.room_location ?? undefined,
-        orderedAt: step.ordered_at,
-        startedAt: step.started_at ?? undefined,
-        completedAt: step.completed_at ?? undefined,
-        resultAt: step.result_at ?? undefined,
-      };
-    }),
-    pace: 0,
-    status,
-  };
-}
-
-function mapAppointment(record: AppointmentRecord): Appointment {
-  const date = new Date(record.scheduled_at);
-  const slot = Number.isNaN(date.getTime())
-    ? record.scheduled_at
-    : `${new Intl.DateTimeFormat("vi-VN", {
-        weekday: "long",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      }).format(date)} · ${new Intl.DateTimeFormat("vi-VN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }).format(date)}`;
-  return {
-    id: record.apm_id,
-    personId: "",
-    doctorId: record.doctor_id,
-    doctorName: record.doctor_name,
-    doctorTitle: record.specialization || "Bác sĩ",
-    department: record.department_name,
-    slot,
-    room: record.clinic_name,
-    status: record.status === "CANCELLED" ? "cancelled" : "upcoming",
-  };
-}
-
-function mapVisit(record: VisitRecord): Visit {
-  const date = new Date(record.visit_at);
-  const validDate = !Number.isNaN(date.getTime());
-  const labs = record.results.map((result) => {
-    const category = result.category.toLowerCase();
-    const name = result.service_name.toLowerCase();
-    const kind: Lab["kind"] = category.includes("xray") || category.includes("x_ray") || /x.quang|chụp/.test(name)
-      ? "xray"
-      : category.includes("ultrasound") || category.includes("imaging") || /siêu âm/.test(name)
-        ? "ultrasound"
-        : category.includes("ecg") || category.includes("cardio") || /điện tâm đồ/.test(name)
-          ? "ecg"
-          : category.includes("lab") || /xét nghiệm|máu/.test(name)
-            ? "blood"
-            : "other";
-    return {
-      id: result.id,
-      name: result.service_name,
-      kind,
-      summary: result.summary || "Đã có kết quả",
-      normal: undefined,
-      rows: [],
-      detail: result.detail,
-    };
-  });
-  const diagnosis = record.diagnosis_text || record.chief_complaint ||
-    record.services.join(", ") || "Lần khám hoàn tất";
-  const dateParts = validDate
-    ? new Intl.DateTimeFormat("en-CA", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        timeZone: "Asia/Ho_Chi_Minh",
-      }).formatToParts(date)
-    : [];
-  const datePart = (type: string) => dateParts.find((part) => part.type === type)?.value ?? "";
-  return {
-    id: record.id,
-    date: validDate
-      ? new Intl.DateTimeFormat("vi-VN", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          timeZone: "Asia/Ho_Chi_Minh",
-        }).format(date)
-      : "Chưa cập nhật",
-    time: validDate
-      ? new Intl.DateTimeFormat("vi-VN", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-          timeZone: "Asia/Ho_Chi_Minh",
-        }).format(date)
-      : "—",
-    iso: validDate ? `${datePart("year")}-${datePart("month")}-${datePart("day")}` : "",
-    department: record.clinic_name,
-    diagnosis,
-    icd: "",
-    doctorId: record.doctor_id,
-    doctorName: record.doctor_name,
-    doctorTitle: record.specialization || "Bác sĩ",
-    fee: 0,
-    symptoms: record.chief_complaint ? [record.chief_complaint] : [],
-    conclusion: record.diagnosis_text || "",
-    note: record.examination_note || "",
-    intakeNote: record.intake_note || undefined,
-    labs,
-  };
-}
-
-function StatusBar() {
-  return (
-    <div className="relative hidden h-11 shrink-0 items-center justify-between bg-transparent px-7 text-[15px] font-semibold text-ink sm:flex" aria-hidden="true">
-      <span className="tabular">{new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date())}</span>
-      <span className="absolute top-2 left-1/2 h-7 w-28 -translate-x-1/2 rounded-full bg-ink" />
-      <span className="flex items-center gap-1.5">
-        <Signal size={16} strokeWidth={2.6} />
-        <Wifi size={16} strokeWidth={2.6} />
-        <BatteryFull size={22} strokeWidth={2} />
-      </span>
-    </div>
-  );
+function saveNotifStore(userId: string, store: NotifStore) {
+  try {
+    localStorage.setItem(notifKey(userId), JSON.stringify(store))
+  } catch {
+    /* ignore */
+  }
 }
 
 export default function App() {
-  const [profile, setProfile] = useState<PatientProfile | null>(null);
-  const [people, setPeople] = useState<Person[]>([]);
-  const [viewId, setViewId] = useState("");
-  const [queues, setQueues] = useState<Record<string, Queue[]>>({});
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [visits, setVisits] = useState<Record<string, Visit[]>>({});
-  const [doctors, setDoctors] = useState<DoctorOption[]>([]);
-  const [checkInClinics, setCheckInClinics] = useState<CheckInClinic[]>([]);
-  const [tab, setTab] = useState<Tab>("home");
-  const [detail, setDetail] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
-  const scroller = useRef<HTMLElement>(null);
-  const clearToast = useCallback(() => setToast(null), []);
+  const [profile, setProfile] = useState<PatientProfile | null>(null)
+  const [people, setPeople] = useState<Person[]>([])
+  const [tickets, setTickets] = useState<Ticket[]>([])
+  const [bookings, setBookings] = useState<Booking[]>([])
+  const [visits, setVisits] = useState<Record<string, Visit[]>>({})
+  const [doctors, setDoctors] = useState<DoctorOption[]>([])
+  const [clinics, setClinics] = useState<CheckInClinic[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const [tab, setTab] = useState<Tab>('home')
+  const [stack, setStack] = useState<Route[]>([])
+  const [toast, setToast] = useState<string | null>(null)
+  const [checkingSession, setCheckingSession] = useState(true)
+  const [notifStore, setNotifStore] = useState<NotifStore>({ items: [], read: [] })
+  const [notifOn, setNotifOn] = useState(true)
+  const primed = useRef(false)
+  const scroller = useRef<HTMLElement>(null)
+  const clearToast = useCallback(() => setToast(null), [])
 
-  const refreshData = useCallback(async (patientIds: string[]) => {
-    const [ticketLists, appointmentLists, visitLists, availableDoctors, availableCheckInClinics] = await Promise.all([
-      Promise.all(patientIds.map((id) => getTickets(id))),
-      Promise.all(patientIds.map((id) => getAppointments(id))),
-      Promise.all(patientIds.map((id) => getVisits(id))),
+  const refreshData = useCallback(async (ids: string[]) => {
+    const [ticketLists, appointmentLists, visitLists, doctorList, clinicList] = await Promise.all([
+      Promise.all(ids.map((id) => getTickets(id))),
+      Promise.all(ids.map((id) => getAppointments(id))),
+      Promise.all(ids.map((id) => getVisits(id))),
       getDoctors(),
       getCheckInOptions(),
-    ]);
-    setQueues(Object.fromEntries(patientIds.map((id, index) => [id, ticketLists[index].map(mapTicket)])));
-    setAppointments(appointmentLists.flatMap((list, index) =>
-      list.map((appointment) => ({ ...mapAppointment(appointment), personId: patientIds[index] })),
-    ));
-    setVisits(Object.fromEntries(patientIds.map((id, index) => [id, visitLists[index].map(mapVisit)])));
-    setDoctors(availableDoctors);
-    setCheckInClinics(availableCheckInClinics);
-  }, []);
+    ])
+    setTickets(ids.flatMap((id, i) => ticketLists[i].map((t) => mapTicket(t, id))))
+    setBookings(ids.flatMap((id, i) => appointmentLists[i].map((a) => mapBooking(a, id))))
+    setVisits(Object.fromEntries(ids.map((id, i) => [id, visitLists[i].map(mapVisit)])))
+    setDoctors(doctorList)
+    setClinics(clinicList)
+    setLoaded(true)
+    setOffline(false)
+  }, [])
 
-  const acceptProfile = useCallback(async (nextProfile: PatientProfile) => {
-    const records = nextProfile.people ?? [];
-    const mappedPeople = records.map(mapPerson);
-    if (!mappedPeople.length) throw new Error("Tài khoản chưa có hồ sơ bệnh nhân");
-    setProfile(nextProfile);
-    setPeople(mappedPeople);
-    setViewId(mappedPeople[0].id);
-    try {
-      await refreshData(mappedPeople.map((person) => person.id));
-    } catch (error) {
-      setToast(error instanceof Error ? error.message : "Không thể tải dữ liệu bệnh nhân");
-    }
-  }, [refreshData]);
+  const acceptProfile = useCallback(
+    async (next: PatientProfile) => {
+      const mapped = (next.people ?? []).map(mapPerson)
+      if (!mapped.length) throw new Error('Tài khoản chưa có hồ sơ bệnh nhân')
+      setProfile(next)
+      setPeople(mapped)
+      setNotifStore(loadNotifStore(next.user_id))
+      primed.current = false
+      getNotificationPreference()
+        .then((p) => setNotifOn(p.queue_notifications))
+        .catch(() => undefined)
+      try {
+        await refreshData(mapped.map((p) => p.id))
+      } catch (error) {
+        setToast(error instanceof Error ? error.message : 'Không thể tải dữ liệu bệnh nhân')
+      }
+    },
+    [refreshData],
+  )
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("mode") === "reset" && params.has("token")) {
-      clearSession();
-      setCheckingSession(false);
-      return;
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('mode') === 'reset' && params.has('token')) {
+      clearSession()
+      setCheckingSession(false)
+      return
     }
-    if (!localStorage.getItem("hospital.patient.token")) {
-      setCheckingSession(false);
-      return;
+    if (!localStorage.getItem('hospital.patient.token')) {
+      setCheckingSession(false)
+      return
     }
     getCurrentUser()
       .then(acceptProfile)
       .catch(() => clearSession())
-      .finally(() => setCheckingSession(false));
-  }, [acceptProfile]);
+      .finally(() => setCheckingSession(false))
+  }, [acceptProfile])
+
+  // Polling realtime; khi mất kết nối vẫn giữ dữ liệu đồng bộ gần nhất (NFR19).
+  useEffect(() => {
+    if (!profile || !people.length) return
+    const ids = people.map((p) => p.id)
+    const timer = window.setInterval(() => {
+      refreshData(ids).catch(() => setOffline(true))
+    }, REFRESH_MS)
+    return () => window.clearInterval(timer)
+  }, [profile, people, refreshData])
+
+  // UC11: phát sinh thông báo khi sắp đến lượt / được gọi / có kết quả CLS.
+  useEffect(() => {
+    if (!profile || !loaded) return
+    const derived = deriveNotifications(people, tickets, bookings)
+    const known = new Set(notifStore.items.map((n) => n.id))
+    const fresh = derived.filter((n) => !known.has(n.id))
+    if (!fresh.length) {
+      primed.current = true
+      return
+    }
+    const now = Date.now()
+    const added = fresh.map((n, i) => ({ ...n, at: now - i }))
+    const store = { ...notifStore, items: [...added, ...notifStore.items].slice(0, 200) }
+    setNotifStore(store)
+    saveNotifStore(profile.user_id, store)
+    if (primed.current && notifOn) {
+      const urgent = fresh.find((n) => n.kind === 'called' || n.kind === 'soon') ?? fresh[0]
+      setToast(`${urgent.title}: ${urgent.body}`)
+      navigator.vibrate?.(200)
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(urgent.title, { body: urgent.body })
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    primed.current = true
+  }, [profile, loaded, people, tickets, bookings, notifStore, notifOn])
+
+  const notifications = useMemo(() => [...notifStore.items].sort((a, b) => b.at - a.at), [notifStore])
+  const unread = notifications.filter((n) => !notifStore.read.includes(n.id)).length
+
+  const markRead = (ids: string[]) => {
+    if (!profile) return
+    const store = { ...notifStore, read: Array.from(new Set([...notifStore.read, ...ids])) }
+    setNotifStore(store)
+    saveNotifStore(profile.user_id, store)
+  }
 
   useEffect(() => {
-    if (!profile || !people.length) return;
-    const refresh = () => refreshData(people.map((person) => person.id)).catch((error: unknown) => {
-      setToast(error instanceof Error ? error.message : "Không thể cập nhật dữ liệu");
-    });
-    const timer = window.setInterval(refresh, 10000);
-    return () => window.clearInterval(timer);
-  }, [profile, people, refreshData]);
+    scroller.current?.scrollTo({ top: 0 })
+  }, [tab, stack.length, profile])
 
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [tab, detail, profile]);
+  const nav: Nav = useMemo(
+    () => ({
+      push: (r) => setStack((s) => [...s, r]),
+      back: () => setStack((s) => s.slice(0, -1)),
+      home: () => {
+        setStack([])
+        setTab('home')
+      },
+      soon: (title) => setStack((s) => [...s, { name: 'soon', title }]),
+    }),
+    [],
+  )
 
-  const person = people.find((item) => item.id === viewId) ?? people[0];
-  const currentAppointments = appointments.filter((appointment) => appointment.personId === viewId);
-  const currentVisits = visits[viewId] ?? [];
-  const selectedVisit = currentVisits.find((visit) => visit.id === detail);
+  const reload = () => refreshData(people.map((p) => p.id))
 
-  const handleCancelTicket = async (id: string) => {
-    if (!person) return;
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
-      await cancelTicket(person.id, id);
-      await refreshData(people.map((item) => item.id));
-      setToast("Đã hủy lượt khám");
+      await fn()
+      await reload()
+      setToast(ok)
+      return true
     } catch (error) {
-      setToast(error instanceof Error ? error.message : "Không thể hủy lượt khám");
+      setToast(error instanceof Error ? error.message : 'Thao tác không thành công')
+      return false
     }
-  };
-
-  const handleCancelAppointment = async (id: string) => {
-    if (!person) return;
-    try {
-      await cancelAppointment(person.id, id);
-      await refreshData(people.map((item) => item.id));
-      setToast("Đã hủy lịch khám");
-    } catch (error) {
-      setToast(error instanceof Error ? error.message : "Không thể hủy lịch khám");
-    }
-  };
-
-  const handleBook = async (payload: BookingPayload) => {
-    if (!person) throw new Error("Không tìm thấy hồ sơ bệnh nhân");
-    await createAppointment(person.id, {
-      doctor_id: payload.doctorId,
-      scheduled_at: payload.scheduledAt,
-      note: payload.symptomsNote,
-    });
-    await refreshData(people.map((item) => item.id));
-    setToast(`Đã đặt lịch khám cho ${person.name}`);
-  };
-
-  const handleCheckIn = async (clinicId: string, serviceTypeId: string) => {
-    if (!person) throw new Error("Không tìm thấy hồ sơ bệnh nhân");
-    await checkIn(person.id, clinicId, serviceTypeId);
-    await refreshData(people.map((item) => item.id));
-    setToast(`Đã lấy số khám cho ${person.name}`);
-  };
-
-  const handleGuardianOtp = async (relative: NewRelative) => {
-    return requestGuardianOtp({
-      full_name: relative.name,
-      national_id: relative.cccd,
-      insurance_num: relative.bhyt,
-      phone_num: relative.phone,
-      relationship: relative.relation,
-    });
-  };
-
-  const handleGuardianAdded = async () => {
-    const updatedProfile = await getCurrentUser();
-    await acceptProfile(updatedProfile);
-    setToast("Đã liên kết hồ sơ người thân");
-  };
-
-  const handleUnlinkGuardian = async (patientId: string) => {
-    await unlinkGuardian(patientId);
-    await acceptProfile(await getCurrentUser());
-  };
+  }
 
   const logout = () => {
-    clearSession();
-    setProfile(null);
-    setPeople([]);
-    setQueues({});
-    setAppointments([]);
-    setVisits({});
-    setViewId("");
-    setTab("home");
-    setDetail(null);
-  };
+    clearSession()
+    setProfile(null)
+    setPeople([])
+    setTickets([])
+    setBookings([])
+    setVisits({})
+    setLoaded(false)
+    setStack([])
+    setTab('home')
+  }
 
-  const handlePasswordChange = async (current: string, next: string) => {
-    await changePassword(current, next);
-    logout();
-  };
+  const toggleNotif = async (value: boolean) => {
+    setNotifOn(value)
+    try {
+      await setNotificationPreference(value)
+      if (value && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
+      setToast(value ? 'Đã bật nhận thông báo' : 'Đã tắt nhận thông báo')
+    } catch (error) {
+      setNotifOn(!value)
+      setToast(error instanceof Error ? error.message : 'Không thể lưu cài đặt')
+    }
+  }
+
+  const handleRequestOtp = (r: NewRelative) =>
+    requestGuardianOtp({ full_name: r.name, national_id: r.cccd, insurance_num: r.bhyt, phone_num: r.phone, relationship: r.relation })
+  const handleVerifyOtp = async (otpId: string, code: string) => {
+    await verifyGuardianOtp(otpId, code)
+  }
+  const handleRelativeAdded = async () => {
+    await acceptProfile(await getCurrentUser())
+    setToast('Đã liên kết hồ sơ người thân')
+  }
 
   if (checkingSession) {
-    return <div className="grid min-h-screen place-items-center text-ink-2">Đang khôi phục phiên đăng nhập…</div>;
+    return <div className="grid min-h-screen place-items-center text-ink-2">Đang khôi phục phiên đăng nhập…</div>
+  }
+
+  const route = stack[stack.length - 1]
+  const account = people[0]
+
+  const renderRoute = (r: Route) => {
+    switch (r.name) {
+      case 'checkin':
+        return (
+          <CheckInFlow
+            nav={nav}
+            people={people}
+            initialPersonId={r.personId}
+            clinics={clinics}
+            tickets={tickets}
+            onCheckIn={async (personId, clinicId, serviceId) => {
+              const ok = await run(() => checkIn(personId, clinicId, serviceId), 'Lấy số thành công')
+              if (ok) setStack((s) => [...s.slice(0, -1), { name: 'queue', personId }])
+            }}
+            onAddProfile={handleRelativeAdded}
+            onRequestOtp={handleRequestOtp}
+            onVerifyOtp={handleVerifyOtp}
+          />
+        )
+      case 'queue':
+        return (
+          <QueueTracking
+            nav={nav}
+            people={people}
+            initialPersonId={r.personId}
+            tickets={tickets}
+            offline={offline}
+            onRefresh={() => reload().catch(() => setOffline(true))}
+            onCancel={(t) => run(() => cancelTicket(t.personId, t.id), 'Đã hủy lượt khám')}
+          />
+        )
+      case 'book':
+        return (
+          <BookingFlow
+            nav={nav}
+            people={people}
+            doctors={doctors}
+            onSubmit={async (d: BookingDraft) => {
+              await createAppointment(d.personId, { doctor_id: d.doctor.doctor_id, scheduled_at: d.at.toISOString(), note: d.note || undefined })
+              await reload()
+            }}
+            onAddProfile={handleRelativeAdded}
+            onRequestOtp={handleRequestOtp}
+            onVerifyOtp={handleVerifyOtp}
+          />
+        )
+      case 'appointments':
+        return (
+          <BookingHistory
+            nav={nav}
+            people={people}
+            initialPersonId={r.personId}
+            bookings={bookings}
+            onCancel={(b) => run(() => cancelAppointment(b.personId, b.id), 'Đã hủy phiếu khám')}
+          />
+        )
+      case 'visits':
+        return <VisitHistory nav={nav} people={people} initialPersonId={r.personId} visits={visits} mode={r.mode ?? 'visits'} />
+      case 'visit': {
+        const v = visits[r.personId]?.find((x) => x.id === r.visitId)
+        return v ? <HistoryDetail visit={v} onBack={nav.back} /> : <UpdatingSoon nav={nav} title="Chi tiết lần khám" />
+      }
+      case 'profiles':
+        return (
+          <Profiles
+            nav={nav}
+            people={people}
+            onAdded={handleRelativeAdded}
+            onRequestOtp={handleRequestOtp}
+            onVerifyOtp={handleVerifyOtp}
+            onUnlink={async (id) => {
+              await unlinkGuardian(id)
+              await acceptProfile(await getCurrentUser())
+              setToast('Đã hủy liên kết hồ sơ')
+            }}
+          />
+        )
+      case 'password':
+        return (
+          <ChangePassword
+            nav={nav}
+            onSubmit={async (current, next) => {
+              await changePassword(current, next)
+              logout()
+              setToast('Đã đổi mật khẩu. Vui lòng đăng nhập lại.')
+            }}
+          />
+        )
+      case 'soon':
+        return <UpdatingSoon nav={nav} title={r.title} />
+    }
   }
 
   return (
-    <div className="min-h-dvh bg-[radial-gradient(80%_60%_at_50%_0%,#d7eeec_0%,#e7eeee_60%,#dfe7e7_100%)] sm:flex sm:items-center sm:justify-center sm:p-6">
-      <div
-        style={themeVars(THEMES[person?.theme ?? "blue"])}
-        className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white sm:h-[880px] sm:max-h-[calc(100dvh-48px)] sm:w-[402px] sm:rounded-[56px] sm:border-[11px] sm:border-ink sm:shadow-[0_40px_80px_-30px_rgba(4,47,49,0.55)]"
-      >
-        <StatusBar />
-        <main ref={scroller} className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {!profile || !person ? (
+    <div className="min-h-dvh bg-[radial-gradient(80%_60%_at_50%_0%,#dbe8ff_0%,#e9eef8_60%,#e2e8f3_100%)] sm:flex sm:items-center sm:justify-center sm:p-6">
+      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-surface sm:h-[880px] sm:max-h-[calc(100dvh-48px)] sm:w-[402px] sm:rounded-[48px] sm:border-[10px] sm:border-ink sm:shadow-[0_40px_80px_-30px_rgba(10,30,80,0.55)]">
+        <main ref={scroller} className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {!profile || !account ? (
             <Login onLogin={acceptProfile} />
-          ) : tab === "home" ? (
-            <Home
-              account={people[0]}
-              person={person}
-              people={people}
-              queues={queues[viewId] ?? []}
-              appointments={currentAppointments}
-              checkInClinics={checkInClinics}
-              onCheckIn={handleCheckIn}
-              onSwitchPerson={setViewId}
-              onCancelQueue={(id) => { void handleCancelTicket(id); }}
-              onCancelAppt={(id) => { void handleCancelAppointment(id); }}
-              onToast={setToast}
-              onOpenBooking={() => setTab("booking")}
+          ) : route ? (
+            renderRoute(route)
+          ) : tab === 'home' ? (
+            <HomeTab nav={nav} account={account} people={people} tickets={tickets} bookings={bookings} unread={unread} onOpenNotifications={() => setTab('notifications')} />
+          ) : tab === 'notifications' ? (
+            <NotificationsTab
+              notifications={notifications}
+              read={notifStore.read}
+              onRead={markRead}
+              onOpen={(n) => {
+                markRead([n.id])
+                if (n.target) nav.push({ name: n.target.route, personId: n.target.personId })
+              }}
             />
-          ) : tab === "booking" ? (
-            <Booking
-              person={person}
-              doctors={doctors}
-              onCreateAppointment={handleBook}
-              onGoHome={() => setTab("home")}
-            />
-          ) : tab === "history" ? (
-            detail && selectedVisit ? (
-            <HistoryDetail visit={selectedVisit} onBack={() => setDetail(null)} />
-            ) : (
-              <History
-                person={person}
-                visits={currentVisits}
-                onOpen={setDetail}
-                onBook={() => setTab("booking")}
-              />
-            )
+          ) : tab === 'features' ? (
+            <FeaturesTab nav={nav} />
           ) : (
-            <Profile
-              account={people[0]}
-              person={person}
-              people={people}
-              onSwitch={setViewId}
-              onAdd={handleGuardianAdded}
-              onRequestOtp={handleGuardianOtp}
-              onVerifyOtp={async (otpId, code) => { await verifyGuardianOtp(otpId, code); }}
-              onUnlink={handleUnlinkGuardian}
-              onChangePassword={handlePasswordChange}
-              canManageRelatives
-              onLogout={logout}
-              onToast={setToast}
-            />
+            <AccountTab nav={nav} account={account} username={profile.username} notifOn={notifOn} onToggleNotif={toggleNotif} onLogout={logout} />
           )}
         </main>
-        {profile && (
-          <nav
-            aria-label="Điều hướng chính"
-            className="shrink-0 border-t border-line/70 bg-white px-3 pt-1.5 pb-[max(env(safe-area-inset-bottom),10px)] sm:pb-5"
-          >
+        {profile && !route && (
+          <nav aria-label="Điều hướng chính" className="shrink-0 border-t border-line bg-white px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),10px)] sm:pb-4">
             <ul className="grid grid-cols-4">
               {TABS.map(({ id, label, Icon }) => {
-                const active = tab === id;
+                const active = tab === id
                 return (
                   <li key={id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTab(id);
-                        if (id === "history") setDetail(null);
-                      }}
-                      aria-current={active ? "page" : undefined}
-                      className="flex min-h-16 w-full flex-col items-center justify-center gap-1"
-                    >
-                      <span className={cx(
-                        "flex h-8 w-16 items-center justify-center rounded-full transition-colors",
-                        active ? "bg-brand-100 text-brand-900" : "text-ink-2",
-                      )}>
-                        <Icon size={24} strokeWidth={active ? 2.5 : 2} aria-hidden="true" />
+                    <button type="button" onClick={() => setTab(id)} aria-current={active ? 'page' : undefined} className="flex min-h-16 w-full flex-col items-center justify-center gap-1">
+                      <span className={cx('relative flex h-11 w-14 items-center justify-center rounded-2xl transition-colors', active ? 'bg-brand-50 text-brand-700' : 'text-ink')}>
+                        <Icon size={26} strokeWidth={active ? 2.5 : 1.9} fill={active && id !== 'features' ? 'currentColor' : 'none'} aria-hidden="true" />
+                        {id === 'notifications' && unread > 0 && (
+                          <span className="absolute -top-0.5 right-1 min-w-5 rounded-full bg-bad px-1 text-center text-xs leading-5 font-bold text-white tabular">{unread > 9 ? '9+' : unread}</span>
+                        )}
                       </span>
-                      <span className={cx("text-[13px] whitespace-nowrap sm:text-sm", active ? "font-bold text-brand-900" : "font-medium text-ink-2")}>
-                        {label}
-                      </span>
+                      <span className={cx('text-[13px] whitespace-nowrap', active ? 'font-bold text-brand-700' : 'font-medium text-ink')}>{label}</span>
                     </button>
                   </li>
-                );
+                )
               })}
             </ul>
           </nav>
@@ -501,5 +440,5 @@ export default function App() {
         <Toast message={toast} onDone={clearToast} />
       </div>
     </div>
-  );
+  )
 }

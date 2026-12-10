@@ -5,18 +5,18 @@
 @theme {
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand-950: #042f31;
-  --color-brand-900: #063f42;
-  --color-brand-800: #084a4e;
-  --color-brand-700: #0b5d61;
-  --color-brand-200: #b9e3df;
-  --color-brand-100: #d7eeec;
-  --color-brand-50: #eaf5f4;
+  --color-brand-950: #062a6e;
+  --color-brand-900: #0a3a96;
+  --color-brand-800: #0b47b8;
+  --color-brand-700: #0052d4;
+  --color-brand-200: #bcd3fb;
+  --color-brand-100: #dde9ff;
+  --color-brand-50: #eef4ff;
 
-  --color-ink: #0f1e26;
-  --color-ink-2: #3a4a55;
-  --color-line: #c9d6d7;
-  --color-surface: #f4f7f7;
+  --color-ink: #13213a;
+  --color-ink-2: #4a5873;
+  --color-line: #dbe3ef;
+  --color-surface: #f3f6fb;
 
   --color-ok: #0e5a2e;
   --color-ok-deep: #0b4524;
@@ -27,6 +27,10 @@
   --color-warn-bg: #fff3dc;
   --color-bad: #9b1c1c;
   --color-bad-bg: #fdecec;
+  --color-sky: #2ab3f0;
+  --color-stt: #4caf1f;
+  --color-stt-bg: #f1fbea;
+  --color-orange: #ff6b12;
 
   --animate-sheet-up: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-fade-in: fade-in 200ms ease-out;

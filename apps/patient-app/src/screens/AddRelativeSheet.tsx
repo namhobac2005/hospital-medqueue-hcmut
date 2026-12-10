@@ -68,7 +68,7 @@ function TextField({
         aria-describedby={describedBy}
         onChange={(e) => onChange(e.target.value)}
         className={cx(
-          'tabular mt-2 block h-14 w-full rounded-2xl border-2 px-4 text-lg font-medium outline-none placeholder:font-normal placeholder:text-ink-2 focus:border-brand-700 focus:shadow-[0_0_0_4px_rgba(11,93,97,0.15)]',
+          'tabular mt-2 block h-14 w-full rounded-2xl border-2 px-4 text-lg font-medium outline-none placeholder:font-normal placeholder:text-ink-2 focus:border-brand-700 focus:shadow-[0_0_0_4px_rgba(0,82,212,0.15)]',
           error ? 'border-bad' : 'border-line',
         )}
       />
@@ -355,7 +355,7 @@ export default function AddRelativeSheet({
                     key={i}
                     className={cx(
                       'tabular flex h-16 items-center justify-center rounded-2xl border-2 text-[28px] font-extrabold text-ink transition',
-                      otpError ? 'border-bad bg-bad-bg' : current ? 'border-brand-700 shadow-[0_0_0_4px_rgba(11,93,97,0.18)]' : otp[i] ? 'border-brand-700 bg-brand-50' : 'border-line',
+                      otpError ? 'border-bad bg-bad-bg' : current ? 'border-brand-700 shadow-[0_0_0_4px_rgba(0,82,212,0.18)]' : otp[i] ? 'border-brand-700 bg-brand-50' : 'border-line',
                       locked && 'opacity-60',
                     )}
                   >

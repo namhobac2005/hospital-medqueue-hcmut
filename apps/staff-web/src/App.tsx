@@ -33,6 +33,7 @@ import Resources from './pages/admin/Resources';
 import Roles from './pages/admin/Roles';
 import Config from './pages/admin/Config';
 import AuditLog from './pages/admin/AuditLog';
+import UpdatingSoon from './pages/UpdatingSoon';
 import { useAdminStore, type AdminPageProps } from './admin/store';
 import { Toast } from './components/ui';
 
@@ -334,6 +335,20 @@ export default function App() {
       {current === 'roles' && <Roles {...pageProps} />}
       {current === 'config' && <Config {...pageProps} />}
       {current === 'audit' && <AuditLog {...pageProps} />}
+      {current === 'history' && (
+        <UpdatingSoon
+          title="Lịch sử hàng đợi"
+          usecase="UC15"
+          description="Tra cứu lịch sử hoạt động của hàng đợi và các lượt khám theo khoảng thời gian, lọc theo phòng khám hoặc bác sĩ, xuất Excel/PDF."
+        />
+      )}
+      {current === 'his' && (
+        <UpdatingSoon
+          title="Tích hợp HIS"
+          usecase="UC02"
+          description="Theo dõi trạng thái đồng bộ dữ liệu bệnh nhân và lịch khám từ HIS (Mock HIS Service), nhật ký lỗi và cơ chế tự động thử lại."
+        />
+      )}
       {current === 'accounts' && (
         <Accounts
           {...pageProps}
