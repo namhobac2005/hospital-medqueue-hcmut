@@ -117,7 +117,7 @@ export default function HomeTab({
             {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-bad" />}
           </button>
         </div>
-        <h1 className="relative mt-2 text-[40px] leading-tight font-extrabold tracking-tight text-brand-700">Smart Queue</h1>
+        <h1 className="relative mt-2 text-[40px] leading-tight font-extrabold tracking-tight text-brand-700">MedQueue</h1>
         <p className="relative text-base text-brand-900">Xin chào, <b>{account.name}</b></p>
 
         <div className="relative mt-4 rounded-3xl bg-white/75 p-4 shadow-[0_8px_24px_-12px_rgba(0,60,170,0.25)] backdrop-blur">

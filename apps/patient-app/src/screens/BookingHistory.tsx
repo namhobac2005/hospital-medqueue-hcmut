@@ -12,7 +12,7 @@ function BookingTicket({ b, person, onCancel, onDownload }: { b: Booking; person
   const end = new Date(b.scheduledAt.getTime() + 60 * 60_000)
   return (
     <article className="rounded-3xl border border-line/70 bg-white p-5 shadow-[0_2px_10px_-4px_rgba(20,40,90,0.12)]">
-      <p className="text-center text-[17px] font-bold text-ink">Smart Queue · Phiếu khám điện tử</p>
+      <p className="text-center text-[17px] font-bold text-ink">MedQueue · Phiếu khám điện tử</p>
       <Dashed />
       <p className="text-center text-2xl font-bold tracking-wide text-brand-700">PHIẾU KHÁM BỆNH</p>
       <p className="mt-1 text-center text-[16px] font-bold text-ink uppercase">{b.department}</p>

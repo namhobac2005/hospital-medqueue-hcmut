@@ -1,5 +1,6 @@
 {
-  "description": "Streamline patient flow in hospitals with a smart queue management system designed for healthcare staff, enhancing efficiency and patient care.",
+  "title": "MedQueue · Nhân viên y tế",
+  "description": "MedQueue – hệ thống quản lý hàng đợi khám bệnh dành cho nhân viên y tế.",
   "robots": {
     "index": false
   },

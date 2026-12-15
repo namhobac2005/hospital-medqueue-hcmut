@@ -55,7 +55,7 @@ export default function Sidebar({ user, page, onNavigate, onLogout }: Props) {
           <div className="flex items-center gap-3 overflow-hidden">
             <Logo size={38} />
             <div className="leading-tight">
-              <div className="text-[15px] font-bold tracking-tight text-ink truncate">Hệ thống Xếp hàng</div>
+              <div className="text-[15px] font-bold tracking-tight text-ink truncate">MedQueue</div>
               <div className="text-[12px] font-medium text-muted truncate">Bệnh viện Đa khoa</div>
             </div>
           </div>

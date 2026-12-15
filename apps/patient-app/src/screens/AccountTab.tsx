@@ -63,7 +63,7 @@ export default function AccountTab({
             <MenuRow icon={LogOut} label="Đăng xuất" danger onClick={onLogout} />
           </MenuGroup>
         </div>
-        <p className="mt-6 text-center text-sm text-ink-2">Smart Queue · Phiên bản 2.0</p>
+        <p className="mt-6 text-center text-sm text-ink-2">MedQueue · Phiên bản 2.0</p>
       </div>
     </div>
   )

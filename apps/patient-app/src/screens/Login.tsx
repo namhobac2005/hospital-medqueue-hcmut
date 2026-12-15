@@ -144,7 +144,7 @@ export default function Login({ onLogin }: { onLogin: (profile: PatientProfile) 
       <div className="relative flex flex-1 flex-col px-6 pt-12 pb-8">
         <div className="flex flex-col items-center text-center">
           <HospitalMark size={92} className="drop-shadow-[0_12px_20px_rgba(0,64,170,0.25)]" />
-          <p className="mt-5 text-base font-semibold tracking-[0.12em] text-brand-800 uppercase">Smart Queue Care</p>
+          <p className="mt-5 text-base font-semibold tracking-[0.12em] text-brand-800 uppercase">MedQueue</p>
           <h1 className="mt-1 text-[28px] leading-tight font-bold text-ink">Ứng dụng dành cho Người bệnh</h1>
           <p className="mt-2 max-w-[18rem] text-base text-ink-2">
             {mode === 'login'

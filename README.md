@@ -1,4 +1,4 @@
-# Smart Hospital - Hệ thống Quản lý Bệnh viện Thông minh
+# MedQueue - Hệ thống Xếp hàng Khám bệnh
 
 Dự án này bao gồm hệ thống ứng dụng web giúp quản lý hàng đợi, đặt lịch khám và hồ sơ bệnh nhân, chia làm 2 phân hệ chính.
 
@@ -33,9 +33,9 @@ Dự án được tổ chức với thư mục `apps` chứa các ứng dụng �
 Sau khi clone repository này về máy:
 
 ```bash
-> git clone https://github.com/uyentrn/smart-hospital-queue.git
+> git clone https://github.com/namhobac2005/hospital-medqueue-hcmut.git
 
-> cd ten-repo
+> cd hospital-medqueue-hcmut
 ```
 
 Cài đặt và khởi chạy độc lập từng ứng dụng như sau:
@@ -108,7 +108,7 @@ Patient App và Staff Web dùng API để đăng nhập, đặt/hủy lịch, l�
 Một số phần vẫn cần hệ thống nghiệp vụ riêng trước khi có thể vận hành thật: viện phí/thanh toán, chấm công và công suất phòng. Tùy chọn thông báo hiện được lưu nhưng chưa tự tạo push notification/đọc gọi số; OTP, kích hoạt và khôi phục mật khẩu cần cấu hình notification provider. Vị trí thực hiện dịch vụ cũng hiển thị chưa cấu hình nếu cơ sở dữ liệu chưa có trường tương ứng.
 
 ```
-smart-hospital-queue
+hospital-medqueue-hcmut
 ├─ apps
 │  ├─ api
 │  │  ├─ .dockerignore

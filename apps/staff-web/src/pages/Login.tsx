@@ -72,7 +72,7 @@ export default function Login({ onLogin }: Props) {
         <div className="mb-7 flex flex-col items-center text-center">
           <Logo size={56} />
           <h1 className="mt-4 text-[22px] font-bold tracking-tight text-ink">
-            Hệ thống Xếp hàng Thông minh
+            MedQueue
           </h1>
           <p className="mt-1 text-[14px] text-muted">
             Bệnh viện Đa khoa Trung tâm · Cổng nhân viên
