@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "apps/api", "run", "start"],
+      "port": 3000
+    },
+    {
+      "name": "patient-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "apps/patient-app", "run", "dev"],
+      "port": 8443
+    }
+  ]
+}

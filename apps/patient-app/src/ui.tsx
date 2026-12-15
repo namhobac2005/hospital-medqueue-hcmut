@@ -11,15 +11,15 @@ export function cx(...c: (string | false | null | undefined)[]) {
 export function HospitalMark({ size = 48, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className={className}>
-      <rect width="64" height="64" rx="18" fill="#063f42" />
+      <rect width="64" height="64" rx="18" fill="#0052d4" />
       <path
         d="M26 14h12v12h12v12H38v12H26V38H14V26h12z"
-        fill="#eaf5f4"
-        stroke="#eaf5f4"
+        fill="#ffffff"
+        stroke="#ffffff"
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      <path d="M18 32h8l3-6 6 12 3-6h8" fill="none" stroke="#0b5d61" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M18 32h8l3-6 6 12 3-6h8" fill="none" stroke="#0052d4" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -121,7 +121,7 @@ export function Button({ variant = 'primary', size = 'lg', className, ...rest }:
         'inline-flex w-full items-center justify-center gap-2.5 rounded-2xl px-5 font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-100',
         size === 'lg' ? 'min-h-14 text-lg' : 'min-h-12 text-base',
         variant === 'primary' &&
-          'bg-brand-700 text-white shadow-[0_6px_16px_-6px_rgba(6,63,66,0.6)] hover:bg-brand-800 disabled:bg-[#5f6b70] disabled:shadow-none',
+          'bg-brand-700 text-white shadow-[0_6px_16px_-6px_rgba(0,64,170,0.6)] hover:bg-brand-800 disabled:bg-[#5f6b70] disabled:shadow-none',
         variant === 'secondary' &&
           'border-2 border-brand-700 bg-white text-brand-800 hover:bg-brand-50 disabled:border-line disabled:text-ink-2',
         variant === 'ghost' && 'text-brand-800 hover:bg-brand-50',
@@ -174,7 +174,7 @@ export function BottomSheet({
         aria-label="Đóng"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 animate-fade-in bg-[rgba(4,30,32,0.55)]"
+        className="absolute inset-0 animate-fade-in bg-[rgba(10,20,40,0.55)]"
       />
       <div
         ref={ref}
@@ -335,7 +335,7 @@ export function ConfirmDialog({
   const danger = tone === 'danger'
   return (
     <div className="absolute inset-0 z-[55] flex items-center justify-center p-5">
-      <div className="absolute inset-0 animate-fade-in bg-[rgba(4,30,32,0.6)]" aria-hidden="true" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade-in bg-[rgba(10,20,40,0.6)]" aria-hidden="true" onClick={onClose} />
       <div
         role="alertdialog"
         aria-modal="true"

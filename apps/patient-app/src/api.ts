@@ -168,6 +168,8 @@ export type TicketRecord = {
   location: string | null;
   service_name: string;
   people_ahead: number;
+  estimated_duration_time: number | null;
+  estimated_wait_minutes: number | null;
   started_at: string | null;
   completed_at: string | null;
   flow: TicketFlowStep[];

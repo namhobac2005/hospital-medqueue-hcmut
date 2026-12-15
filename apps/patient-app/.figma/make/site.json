@@ -1,5 +1,6 @@
 {
-  "description": "Streamlines real-time queue management and medical history tracking for patients in smart hospitals with accessible, user-friendly mobile interface.",
+  "title": "MedQueue · Người bệnh",
+  "description": "MedQueue – ứng dụng lấy số, theo dõi hàng đợi và lịch sử khám dành cho người bệnh.",
   "robots": {
     "index": false
   },

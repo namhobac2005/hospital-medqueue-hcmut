@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { PanelLeftClose, PanelLeftOpen, BarChart3, Building2, Gauge, LayoutDashboard, LogOut, ScrollText, Settings2, ShieldCheck, Users } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, BarChart3, History, RefreshCcwDot, Building2, Gauge, LayoutDashboard, LogOut, ScrollText, Settings2, ShieldCheck, Users } from 'lucide-react'
 import { ROLE_LABEL, type User } from '../data'
 import { Logo } from './ui'
 
-export type Page = 'ops' | 'overview' | 'analytics' | 'resources' | 'accounts' | 'roles' | 'config' | 'audit'
+export type Page = 'ops' | 'history' | 'overview' | 'analytics' | 'resources' | 'accounts' | 'roles' | 'config' | 'his' | 'audit'
 
 type Props = { user: User; page: Page; onNavigate: (p: Page) => void; onLogout: () => void }
 
@@ -11,7 +11,10 @@ const SECTIONS: { title: string; admin: boolean; items: { key: Page; label: stri
   {
     title: 'Vận hành',
     admin: false,
-    items: [{ key: 'ops', label: 'Bảng điều hành', icon: LayoutDashboard, hint: 'Bảng điều hành hàng đợi dùng chung với Điều dưỡng' }],
+    items: [
+      { key: 'ops', label: 'Bảng điều hành', icon: LayoutDashboard, hint: 'Bảng điều hành hàng đợi dùng chung với Điều dưỡng' },
+      { key: 'history', label: 'Lịch sử hàng đợi', icon: History, hint: 'UC15 – Tra cứu lịch sử hàng đợi và lượt khám' },
+    ],
   },
   {
     title: 'Giám sát toàn viện',
@@ -29,6 +32,7 @@ const SECTIONS: { title: string; admin: boolean; items: { key: Page; label: stri
       { key: 'accounts', label: 'Quản lý tài khoản', icon: Users },
       { key: 'roles', label: 'Vai trò & phân quyền', icon: ShieldCheck },
       { key: 'config', label: 'Cấu hình bệnh viện', icon: Settings2 },
+      { key: 'his', label: 'Tích hợp HIS', icon: RefreshCcwDot },
       { key: 'audit', label: 'Nhật ký hệ thống', icon: ScrollText },
     ],
   },
@@ -51,7 +55,7 @@ export default function Sidebar({ user, page, onNavigate, onLogout }: Props) {
           <div className="flex items-center gap-3 overflow-hidden">
             <Logo size={38} />
             <div className="leading-tight">
-              <div className="text-[15px] font-bold tracking-tight text-ink truncate">Hệ thống Xếp hàng</div>
+              <div className="text-[15px] font-bold tracking-tight text-ink truncate">MedQueue</div>
               <div className="text-[12px] font-medium text-muted truncate">Bệnh viện Đa khoa</div>
             </div>
           </div>
